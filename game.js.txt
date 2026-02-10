@@ -1,0 +1,96 @@
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const GRAVITY = 0.5;
+const GROUND = 200;
+
+let keys = {};
+let frame = 0;
+
+let deaths = JSON.parse(localStorage.getItem("deaths")) || [];
+
+let player = {
+  x: 40,
+  y: GROUND,
+  vx: 0,
+  vy: 0,
+  width: 12,
+  height: 16,
+  corrupted: deaths.length
+};
+
+let recording = [];
+let ghosts = deaths.map(d => d.recording);
+
+window.addEventListener("keydown", e => keys[e.key] = true);
+window.addEventListener("keyup", e => keys[e.key] = false);
+
+function resetLevel() {
+  player.x = 40;
+  player.y = GROUND;
+  player.vx = 0;
+  player.vy = 0;
+  recording = [];
+}
+
+function die() {
+  deaths.push({ recording: [...recording] });
+  localStorage.setItem("deaths", JSON.stringify(deaths));
+  location.reload();
+}
+
+function update() {
+  frame++;
+  recording.push({ x: player.x, y: player.y });
+
+  if (keys["ArrowRight"]) player.vx = 1.5;
+  else if (keys["ArrowLeft"]) player.vx = -1.5;
+  else player.vx *= 0.8;
+
+  if (keys[" "] && player.y === GROUND) {
+    player.vy = -8;
+  }
+
+  player.vy += GRAVITY;
+  player.x += player.vx;
+  player.y += player.vy;
+
+  if (player.y > GROUND) {
+    player.y = GROUND;
+    player.vy = 0;
+  }
+
+  if (player.x > 240) die();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = deaths.length ? "#3b5dc9" : "#5c94fc";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = "#228B22";
+  ctx.fillRect(0, GROUND + 16, canvas.width, 40);
+
+  ctx.fillStyle = "rgba(255,255,255,0.3)";
+  ghosts.forEach(g => {
+    let f = frame % g.length;
+    ctx.fillRect(g[f].x, g[f].y, 12, 16);
+  });
+
+  ctx.fillStyle = player.corrupted ? "#8b0000" : "#ff0000";
+  ctx.fillRect(player.x, player.y, player.width, player.height);
+
+  if (deaths.length) {
+    ctx.fillStyle = "white";
+    ctx.fillText("YOU'VE DONE THIS BEFORE.", 40, 40);
+  }
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
